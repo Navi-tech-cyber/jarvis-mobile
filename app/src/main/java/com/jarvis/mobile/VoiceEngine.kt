@@ -1,4 +1,3 @@
-
 package com.jarvis.mobile
 
 import android.content.Context
@@ -7,8 +6,6 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.speech.tts.TextToSpeech
-import java.util.Locale
 
 class VoiceEngine(
     private val context: Context,
@@ -16,28 +13,6 @@ class VoiceEngine(
     private val onError: (String) -> Unit
 ) {
     private var recognizer: SpeechRecognizer? = null
-    private var speaker: TextToSpeech? = null
-    private var speakerReady = false
-
-    init {
-        speaker = TextToSpeech(context) { result ->
-            speakerReady = result == TextToSpeech.SUCCESS
-            if (speakerReady) {
-                speaker?.language = Locale.UK
-            }
-        }
-    }
-
-    fun speak(text: String) {
-        if (speakerReady) {
-            speaker?.speak(
-                text,
-                TextToSpeech.QUEUE_FLUSH,
-                null,
-                "JARVIS_RESPONSE"
-            )
-        }
-    }
 
     fun startListening() {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
@@ -79,6 +54,7 @@ class VoiceEngine(
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
             )
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-GB")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         }
 
         recognizer?.startListening(intent)
@@ -91,8 +67,5 @@ class VoiceEngine(
     fun destroy() {
         recognizer?.destroy()
         recognizer = null
-        speaker?.stop()
-        speaker?.shutdown()
-        speaker = null
     }
 }
