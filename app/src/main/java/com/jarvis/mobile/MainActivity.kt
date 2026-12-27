@@ -14,10 +14,20 @@ import android.widget.TextView
 class MainActivity : Activity() {
 
     private lateinit var status: TextView
-    private var voiceEngine: VoiceEngine? = null
+    private lateinit var voiceEngine: VoiceEngine
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        voiceEngine = VoiceEngine(
+            this,
+            { result ->
+                status.text = "YOU SAID:\n$result"
+            },
+            { error ->
+                status.text = error
+            }
+        )
 
         val screen = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -41,7 +51,7 @@ class MainActivity : Activity() {
         }
 
         status = TextView(this).apply {
-            text = "SYSTEM ONLINE\n\nAWAITING INSTRUCTIONS"
+            text = "SYSTEM ONLINE\n\nAWAITING COMMAND"
             textSize = 16f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
@@ -51,13 +61,15 @@ class MainActivity : Activity() {
             text = "ACTIVATE JARVIS"
             setOnClickListener {
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                    == PackageManager.PERMISSION_GRANTED) {
-                    startVoiceRecognition()
-                } else {
+                    != PackageManager.PERMISSION_GRANTED
+                ) {
                     requestPermissions(
                         arrayOf(Manifest.permission.RECORD_AUDIO),
                         100
                     )
+                } else {
+                    status.text = "LISTENING..."
+                    voiceEngine.startListening()
                 }
             }
         }
@@ -68,30 +80,6 @@ class MainActivity : Activity() {
         screen.addView(button)
 
         setContentView(screen)
-    }
-
-    private fun startVoiceRecognition() {
-        status.text = "LISTENING..."
-
-        voiceEngine = VoiceEngine(
-            this,
-            { spokenText ->
-    runOnUiThread {
-        status.text = "YOU SAID:\n\n$spokenText"
-
-        voiceEngine?.speak(
-            "I heard you say: $spokenText"
-        )
-    }
-},
-            { error ->
-                runOnUiThread {
-                    status.text = error
-                }
-            }
-        )
-
-        voiceEngine?.startListening()
     }
 
     override fun onRequestPermissionsResult(
@@ -105,15 +93,17 @@ class MainActivity : Activity() {
 
         if (requestCode == 100 &&
             grantResults.isNotEmpty() &&
-            grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            startVoiceRecognition()
-        } else {
-            status.text = "MICROPHONE PERMISSION REQUIRED"
+            grantResults[0] == PackageManager.PERMISSION_GRANTED
+        ) {
+            status.text = "LISTENING..."
+            voiceEngine.startListening()
+        } else if (requestCode == 100) {
+            status.text = "MICROPHONE PERMISSION DENIED"
         }
     }
 
     override fun onDestroy() {
-        voiceEngine?.destroy()
+        voiceEngine.destroy()
         super.onDestroy()
     }
 }
