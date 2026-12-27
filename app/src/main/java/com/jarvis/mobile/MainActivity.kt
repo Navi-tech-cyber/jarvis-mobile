@@ -76,10 +76,14 @@ class MainActivity : Activity() {
         voiceEngine = VoiceEngine(
             this,
             { spokenText ->
-                runOnUiThread {
-                    status.text = "YOU SAID:\n\n$spokenText"
-                }
-            },
+    runOnUiThread {
+        status.text = "YOU SAID:\n\n$spokenText"
+
+        voiceEngine?.speak(
+            "I heard you say: $spokenText"
+        )
+    }
+},
             { error ->
                 runOnUiThread {
                     status.text = error
