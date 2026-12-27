@@ -1,4 +1,3 @@
-
 package com.jarvis.mobile
 
 import android.Manifest
@@ -6,12 +5,8 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.graphics.Color
-import android.graphics.Typeface
 import android.view.Gravity
-import android.view.animation.Animation
-import android.view.animation.RotateAnimation
-import android.view.animation.ScaleAnimation
-import android.view.animation.LinearInterpolator
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -22,14 +17,13 @@ class MainActivity : Activity() {
 
     private lateinit var status: TextView
     private lateinit var conversation: TextView
+    private lateinit var input: EditText
+
     private lateinit var voiceEngine: VoiceEngine
     private lateinit var speechEngine: SpeechEngine
     private lateinit var commandEngine: CommandEngine
 
     private val history = mutableListOf<String>()
-
-    private val cyan = Color.rgb(0, 220, 255)
-    private val screenBackground = Color.rgb(2, 8, 20)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,127 +40,73 @@ class MainActivity : Activity() {
             },
             { error ->
                 runOnUiThread {
-                    status.text = "VOICE ERROR // $error"
+                    status.text = error
                     speechEngine.speak("I am sorry, sir. $error")
                 }
             }
         )
 
-        createInterface()
-    }
-
-    private fun createInterface() {
-
-        val root = LinearLayout(this).apply {
+        val screen = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 22, 18, 16)
-            setBackgroundColor(screenBackground)
-        }
-
-        val header = TextView(this).apply {
-            text = "STARK INDUSTRIES  //  AI SYSTEM"
-            textSize = 11f
-            gravity = Gravity.CENTER
-            setTextColor(cyan)
-            letterSpacing = 0.18f
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(22, 24, 22, 18)
+            setBackgroundColor(Color.rgb(3, 10, 22))
         }
 
         val title = TextView(this).apply {
             text = "J.A.R.V.I.S."
-            textSize = 34f
+            textSize = 32f
             gravity = Gravity.CENTER
-            setTextColor(cyan)
-            typeface = Typeface.create(
-                "sans-serif-light",
-                Typeface.NORMAL
-            )
-            setPadding(0, 12, 0, 0)
+            setTextColor(Color.rgb(0, 220, 255))
         }
 
         val subtitle = TextView(this).apply {
-            text = "JUST A RATHER VERY INTELLIGENT SYSTEM"
-            textSize = 9f
+            text = "PERSONAL AI ASSISTANT"
+            textSize = 12f
             gravity = Gravity.CENTER
             setTextColor(Color.LTGRAY)
         }
 
         val reactor = TextView(this).apply {
-            text = "◎"
-            textSize = 115f
+            text = "\n◉\n"
+            textSize = 65f
             gravity = Gravity.CENTER
-            setTextColor(cyan)
-        }
-
-        val rotation = RotateAnimation(
-            0f, 360f,
-            Animation.RELATIVE_TO_SELF, 0.5f,
-            Animation.RELATIVE_TO_SELF, 0.5f
-        ).apply {
-            duration = 12000
-            repeatCount = Animation.INFINITE
-            interpolator = LinearInterpolator()
-        }
-
-        reactor.startAnimation(rotation)
-
-        val systemPanel = TextView(this).apply {
-            text = """
-                ┌──────────────────────────────┐
-                  POWER       ONLINE
-                  AI CORE     STANDBY
-                  AUDIO       READY
-                  SECURITY    ACTIVE
-                └──────────────────────────────┘
-            """.trimIndent()
-            textSize = 11f
-            typeface = Typeface.MONOSPACE
-            gravity = Gravity.CENTER
-            setTextColor(cyan)
-            setPadding(0, 8, 0, 12)
+            setTextColor(Color.rgb(0, 220, 255))
         }
 
         status = TextView(this).apply {
-            text = "● SYSTEM ONLINE  //  AWAITING COMMAND"
-            textSize = 11f
+            text = "SYSTEM ONLINE"
+            textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(Color.GREEN)
-            setPadding(0, 8, 0, 12)
-        }
-
-        val divider = TextView(this).apply {
-            text = "━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-            gravity = Gravity.CENTER
-            setTextColor(cyan)
-            textSize = 12f
+            setTextColor(Color.rgb(0, 220, 255))
+            setPadding(0, 4, 0, 12)
         }
 
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.rgb(5, 16, 32))
+            setBackgroundColor(Color.rgb(8, 20, 35))
             isFillViewport = true
         }
 
         conversation = TextView(this).apply {
-            text = "JARVIS: Good day, sir. All systems are ready."
-            textSize = 14f
-            typeface = Typeface.MONOSPACE
+            text = "JARVIS: Good day, sir. How may I assist you?"
+            textSize = 16f
             setTextColor(Color.WHITE)
-            setPadding(14, 14, 14, 14)
+            setPadding(16, 16, 16, 16)
         }
 
         scroll.addView(conversation)
 
-        val input = EditText(this).apply {
-            hint = "Enter command..."
+        input = EditText(this).apply {
+            hint = "Enter a command or message..."
             setHintTextColor(Color.GRAY)
             setTextColor(Color.WHITE)
-            textSize = 14f
+            textSize = 16f
             setSingleLine(true)
-            setPadding(12, 8, 12, 8)
+            setPadding(14, 12, 14, 12)
         }
 
-        val send = Button(this).apply {
-            text = "TRANSMIT"
-
+        val sendButton = Button(this).apply {
+            text = "SEND MESSAGE"
             setOnClickListener {
                 val message = input.text.toString().trim()
 
@@ -177,11 +117,10 @@ class MainActivity : Activity() {
             }
         }
 
-        val activate = Button(this).apply {
-            text = "◉   ACTIVATE JARVIS"
+        val voiceButton = Button(this).apply {
+            text = "ACTIVATE JARVIS"
             textSize = 16f
-            setTextColor(Color.BLACK)
-            setBackgroundColor(cyan)
+            setPadding(12, 12, 12, 12)
 
             setOnClickListener {
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
@@ -192,21 +131,18 @@ class MainActivity : Activity() {
                         100
                     )
                 } else {
-                    status.text = "● AUDIO SYSTEM // LISTENING"
+                    status.text = "LISTENING..."
                     voiceEngine.startListening()
                 }
             }
         }
 
-        root.addView(header)
-        root.addView(title)
-        root.addView(subtitle)
-        root.addView(reactor)
-        root.addView(systemPanel)
-        root.addView(status)
-        root.addView(divider)
+        screen.addView(title)
+        screen.addView(subtitle)
+        screen.addView(reactor)
+        screen.addView(status)
 
-        root.addView(
+        screen.addView(
             scroll,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -215,35 +151,50 @@ class MainActivity : Activity() {
             )
         )
 
-        root.addView(input)
-
-        root.addView(
-            send,
+        screen.addView(
+            input,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
         )
 
-        root.addView(
-            activate,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
+        screen.addView(sendButton)
+        screen.addView(voiceButton)
 
-        setContentView(root)
+        setContentView(screen)
     }
 
     private fun processMessage(message: String) {
 
         history.add("YOU: $message")
 
+        val response = generateResponse(message)
+
+        history.add("JARVIS: $response")
+
+        conversation.text =
+            history.takeLast(30).joinToString("\n\n")
+
+        status.text = "SYSTEM ONLINE"
+
+        speechEngine.speak(response)
+
+        conversation.post {
+            val scrollParent = conversation.parent as? View
+            scrollParent?.scrollTo(0, conversation.height)
+        }
+    }
+
+    private fun generateResponse(message: String): String {
+
         val text = message.lowercase().trim()
 
-        val response = when {
-            text.contains("hello") || text == "hi" ->
+        return when {
+
+            text == "hello" ||
+            text == "hi" ||
+            text == "hello jarvis" ->
                 "Good day, sir. How may I assist you?"
 
             text.contains("how are you") ->
@@ -259,19 +210,11 @@ class MainActivity : Activity() {
                 "I was created as your personal assistant project, sir."
 
             text.contains("what can you do") ->
-                "I can open applications, access websites and execute supported commands, sir."
+                "I can open applications, access websites and respond to basic conversational commands, sir."
 
             else ->
                 commandEngine.execute(message)
         }
-
-        history.add("JARVIS: $response")
-
-        conversation.text = history.takeLast(30).joinToString("\n\n")
-
-        status.text = "● SYSTEM ONLINE  //  COMMAND COMPLETE"
-
-        speechEngine.speak(response)
     }
 
     override fun onRequestPermissionsResult(
@@ -289,9 +232,8 @@ class MainActivity : Activity() {
             grantResults.isNotEmpty() &&
             grantResults[0] == PackageManager.PERMISSION_GRANTED
         ) {
-            status.text = "● AUDIO SYSTEM // LISTENING"
+            status.text = "LISTENING..."
             voiceEngine.startListening()
-
         } else if (requestCode == 100) {
             status.text = "MICROPHONE PERMISSION DENIED"
         }
