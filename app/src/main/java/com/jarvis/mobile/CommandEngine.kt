@@ -14,6 +14,9 @@ class CommandEngine(private val context: Context) {
             .replace("é", "e")
             .replace("è", "e")
             .replace("ê", "e")
+            .replace("ë", "e")
+            .replace("'", " ")
+            .replace("-", " ")
             .trim()
 
         return try {
@@ -29,7 +32,12 @@ class CommandEngine(private val context: Context) {
                     openSettings()
 
                 text.contains("ecole directe") ||
-                text.contains("ecole direct") ->
+                text.contains("ecole direct") ||
+                text.contains("a call direct") ||
+                text.contains("a call directe") ||
+                text.contains("school direct") ||
+                text.contains("school directe") ||
+                text.contains("direct school") ->
                     openWebsite(
                         "https://www.ecoledirecte.com/",
                         "Opening Ecole Directe, sir."
@@ -68,21 +76,30 @@ class CommandEngine(private val context: Context) {
     }
 
     private fun openCalculator(): String {
-        val intent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_APP_CALCULATOR)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val packages = listOf(
+            "com.miui.calculator",
+            "com.mi.android.calculator",
+            "com.google.android.calculator"
+        )
+
+        for (packageName in packages) {
+            val intent = context.packageManager
+                .getLaunchIntentForPackage(packageName)
+
+            if (intent != null) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                return "Opening calculator, sir."
+            }
         }
 
-        return if (intent.resolveActivity(context.packageManager) != null) {
-            context.startActivity(intent)
-            "Opening calculator, sir."
-        } else {
-            "I could not find a calculator application, sir."
-        }
+        return "Calculator application not found, sir."
     }
 
     private fun openCamera(): String {
-        val intent = Intent("android.media.action.IMAGE_CAPTURE").apply {
+        val intent = Intent(
+            "android.media.action.IMAGE_CAPTURE"
+        ).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
@@ -119,7 +136,10 @@ class CommandEngine(private val context: Context) {
         url: String,
         message: String
     ): String {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        val intent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse(url)
+        ).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
