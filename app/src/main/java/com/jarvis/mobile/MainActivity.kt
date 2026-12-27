@@ -145,6 +145,14 @@ class MainActivity : Activity() {
             }
         }
 
+        val downloadButton = Button(this).apply {
+            text = "DOWNLOAD LOCAL AI MODEL"
+
+            setOnClickListener {
+                downloadLocalModel(this)
+            }
+        }
+
         val voiceButton = Button(this).apply {
             text = "ACTIVATE JARVIS"
             textSize = 16f
@@ -203,14 +211,58 @@ class MainActivity : Activity() {
 
         screen.addView(input)
         screen.addView(sendButton)
+        screen.addView(downloadButton)
         screen.addView(voiceButton)
         screen.addView(backgroundButton)
         screen.addView(stopBackgroundButton)
 
         setContentView(screen)
 
+        downloadButton.visibility =
+            if (aiEngine.isModelAvailable()) View.GONE else View.VISIBLE
+
         handleIncomingCommand(intent)
         initialiseAI()
+    }
+
+    private fun downloadLocalModel(button: Button) {
+
+        if (aiEngine.isModelAvailable()) {
+            status.text = "AI MODEL ALREADY INSTALLED"
+            button.visibility = View.GONE
+            return
+        }
+
+        button.isEnabled = false
+        status.text = "PREPARING MODEL DOWNLOAD..."
+
+        aiExecutor.execute {
+
+            val downloader = ModelDownloader(this)
+
+            val error = downloader.download { progress ->
+
+                mainHandler.post {
+                    if (!activityDestroyed) {
+                        status.text = "DOWNLOADING AI MODEL: $progress%"
+                    }
+                }
+            }
+
+            mainHandler.post {
+
+                if (activityDestroyed) return@post
+
+                if (error == null) {
+                    status.text = "MODEL DOWNLOADED. VERIFYING..."
+                    button.visibility = View.GONE
+                    initialiseAI()
+                } else {
+                    status.text = "DOWNLOAD FAILED: $error"
+                    button.isEnabled = true
+                }
+            }
+        }
     }
 
     private fun initialiseAI() {
