@@ -31,7 +31,9 @@ class AIEngine(context: Context) {
     suspend fun initialize(): Boolean =
         withContext(dispatcher) {
 
-            if (closeRequested) return@withContext false
+            if (closeRequested) {
+                return@withContext false
+            }
 
             if (engine != null && conversation != null) {
                 return@withContext true
@@ -85,7 +87,7 @@ class AIEngine(context: Context) {
                 val currentConversation = conversation
                     ?: return@withContext "AI model is not loaded, sir."
 
-                currentConversation.sendMessage(question).text
+                currentConversation.sendMessage(question).toString()
 
             } catch (e: Exception) {
                 "I encountered an AI processing error, sir."
