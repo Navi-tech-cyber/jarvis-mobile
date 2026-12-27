@@ -8,6 +8,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -15,6 +17,8 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import kotlinx.coroutines.runBlocking
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
 
@@ -25,8 +29,17 @@ class MainActivity : Activity() {
     private lateinit var voiceEngine: VoiceEngine
     private lateinit var speechEngine: SpeechEngine
     private lateinit var commandEngine: CommandEngine
+    private lateinit var aiEngine: AIEngine
 
     private val history = mutableListOf<String>()
+
+    private val aiExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private var aiReady = false
+    private var aiLoading = false
+    private var aiBusy = false
+    private var activityDestroyed = false
 
     companion object {
         private const val MANUAL_MIC_PERMISSION_REQUEST = 99
@@ -39,18 +52,23 @@ class MainActivity : Activity() {
 
         speechEngine = SpeechEngine(this)
         commandEngine = CommandEngine(this)
+        aiEngine = AIEngine(this)
 
         voiceEngine = VoiceEngine(
             this,
             { result ->
                 runOnUiThread {
-                    processMessage(result)
+                    if (!activityDestroyed) {
+                        processMessage(result)
+                    }
                 }
             },
             { error ->
                 runOnUiThread {
-                    status.text = error
-                    speechEngine.speak("I am sorry, sir. $error")
+                    if (!activityDestroyed) {
+                        status.text = error
+                        speechEngine.speak("I am sorry, sir. $error")
+                    }
                 }
             }
         )
@@ -192,6 +210,42 @@ class MainActivity : Activity() {
         setContentView(screen)
 
         handleIncomingCommand(intent)
+        initialiseAI()
+    }
+
+    private fun initialiseAI() {
+
+        if (!aiEngine.isModelAvailable()) {
+            status.text = "AI MODEL NOT INSTALLED"
+            return
+        }
+
+        aiLoading = true
+        status.text = "LOADING LOCAL AI MODEL..."
+
+        aiExecutor.execute {
+
+            val ready = try {
+                runBlocking {
+                    aiEngine.initialize()
+                }
+            } catch (e: Exception) {
+                false
+            }
+
+            mainHandler.post {
+                if (!activityDestroyed) {
+                    aiLoading = false
+                    aiReady = ready
+
+                    status.text = if (ready) {
+                        "LOCAL AI READY"
+                    } else {
+                        "AI INITIALISATION FAILED"
+                    }
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -201,6 +255,7 @@ class MainActivity : Activity() {
     }
 
     private fun handleIncomingCommand(intent: Intent?) {
+
         if (intent?.action == WakeService.ACTION_COMMAND) {
 
             val command = intent.getStringExtra(
@@ -263,26 +318,66 @@ class MainActivity : Activity() {
 
     private fun processMessage(message: String) {
 
+        if (activityDestroyed) return
+
         history.add("YOU: $message")
+        updateConversation()
 
-        val response = generateResponse(message)
+        val localResponse = generateLocalResponse(message)
 
-        history.add("JARVIS: $response")
+        if (localResponse != null) {
+            deliverResponse(localResponse)
+            return
+        }
 
-        conversation.text =
-            history.takeLast(30).joinToString("\n\n")
+        if (isDeviceCommand(message)) {
+            deliverResponse(commandEngine.execute(message))
+            return
+        }
 
-        status.text = "SYSTEM ONLINE"
+        if (!aiReady) {
 
-        speechEngine.speak(response)
+            val response = if (aiLoading) {
+                "I am still preparing the local AI system, sir."
+            } else {
+                "The local AI model has not been installed yet, sir."
+            }
 
-        conversation.post {
-            val scrollParent = conversation.parent as? View
-            scrollParent?.scrollTo(0, conversation.height)
+            deliverResponse(response)
+            return
+        }
+
+        if (aiBusy) {
+            deliverResponse(
+                "Please allow me to finish processing the previous request, sir."
+            )
+            return
+        }
+
+        aiBusy = true
+        status.text = "THINKING..."
+
+        aiExecutor.execute {
+
+            val response = try {
+                runBlocking {
+                    aiEngine.ask(message)
+                }
+            } catch (e: Exception) {
+                "I encountered an AI processing error, sir."
+            }
+
+            mainHandler.post {
+
+                if (!activityDestroyed) {
+                    aiBusy = false
+                    deliverResponse(response)
+                }
+            }
         }
     }
 
-    private fun generateResponse(message: String): String {
+    private fun generateLocalResponse(message: String): String? {
 
         val text = message.lowercase().trim()
 
@@ -306,10 +401,50 @@ class MainActivity : Activity() {
                 "I was created as your personal assistant project, sir."
 
             text.contains("what can you do") ->
-                "I can open applications, access websites and respond to basic conversational commands, sir."
+                "I can respond to questions using a local AI model and open supported applications and websites, sir."
 
-            else ->
-                commandEngine.execute(message)
+            else -> null
+        }
+    }
+
+    private fun isDeviceCommand(message: String): Boolean {
+
+        val text = message.lowercase()
+
+        return text.contains("calculator") ||
+                text.contains("calculater") ||
+                text.contains("camera") ||
+                text.contains("settings") ||
+                text.contains("youtube") ||
+                text.contains("chrome") ||
+                text.contains("google") ||
+                text.contains("gemini") ||
+                text.contains("ecole directe") ||
+                text.contains("school direct")
+    }
+
+    private fun deliverResponse(response: String) {
+
+        history.add("JARVIS: $response")
+        updateConversation()
+
+        status.text = if (aiReady) {
+            "LOCAL AI READY"
+        } else {
+            "SYSTEM ONLINE"
+        }
+
+        speechEngine.speak(response)
+    }
+
+    private fun updateConversation() {
+
+        conversation.text =
+            history.takeLast(30).joinToString("\n\n")
+
+        conversation.post {
+            val parent = conversation.parent as? ScrollView
+            parent?.fullScroll(View.FOCUS_DOWN)
         }
     }
 
@@ -325,7 +460,7 @@ class MainActivity : Activity() {
         )
 
         val granted = grantResults.isNotEmpty() &&
-            grantResults[0] == PackageManager.PERMISSION_GRANTED
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
 
         when (requestCode) {
 
@@ -357,8 +492,15 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+
+        activityDestroyed = true
+
         voiceEngine.destroy()
         speechEngine.destroy()
+
+        aiEngine.close()
+        aiExecutor.shutdown()
+
         super.onDestroy()
     }
 }
