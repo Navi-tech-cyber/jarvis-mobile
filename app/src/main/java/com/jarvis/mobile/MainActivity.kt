@@ -1,3 +1,4 @@
+
 package com.jarvis.mobile
 
 import android.Manifest
@@ -28,6 +29,7 @@ class MainActivity : Activity() {
     private val history = mutableListOf<String>()
 
     companion object {
+        private const val MANUAL_MIC_PERMISSION_REQUEST = 99
         private const val MIC_PERMISSION_REQUEST = 100
         private const val NOTIFICATION_PERMISSION_REQUEST = 101
     }
@@ -131,16 +133,14 @@ class MainActivity : Activity() {
             setPadding(12, 12, 12, 12)
 
             setOnClickListener {
-                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                    != PackageManager.PERMISSION_GRANTED
-                ) {
-                    requestPermissions(
-                        arrayOf(Manifest.permission.RECORD_AUDIO),
-                        MIC_PERMISSION_REQUEST
-                    )
-                } else {
+                if (hasMicrophonePermission()) {
                     status.text = "LISTENING..."
                     voiceEngine.startListening()
+                } else {
+                    requestPermissions(
+                        arrayOf(Manifest.permission.RECORD_AUDIO),
+                        MANUAL_MIC_PERMISSION_REQUEST
+                    )
                 }
             }
         }
@@ -199,11 +199,15 @@ class MainActivity : Activity() {
         setContentView(screen)
     }
 
+    private fun hasMicrophonePermission(): Boolean {
+        return checkSelfPermission(
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
     private fun prepareBackgroundListening() {
 
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!hasMicrophonePermission()) {
             requestPermissions(
                 arrayOf(Manifest.permission.RECORD_AUDIO),
                 MIC_PERMISSION_REQUEST
@@ -239,7 +243,7 @@ class MainActivity : Activity() {
             startService(serviceIntent)
         }
 
-        status.text = "BACKGROUND LISTENING STARTED"
+        status.text = "BACKGROUND SESSION STARTED"
     }
 
     private fun processMessage(message: String) {
@@ -306,9 +310,18 @@ class MainActivity : Activity() {
         )
 
         val granted = grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            grantResults[0] == PackageManager.PERMISSION_GRANTED
 
         when (requestCode) {
+
+            MANUAL_MIC_PERMISSION_REQUEST -> {
+                if (granted) {
+                    status.text = "LISTENING..."
+                    voiceEngine.startListening()
+                } else {
+                    status.text = "MICROPHONE PERMISSION DENIED"
+                }
+            }
 
             MIC_PERMISSION_REQUEST -> {
                 if (granted) {
@@ -322,7 +335,7 @@ class MainActivity : Activity() {
                 if (granted) {
                     startBackgroundService()
                 } else {
-                    status.text = "NOTIFICATION PERMISSION REQUIRED"
+                    status.text = "NOTIFICATION PERMISSION DENIED"
                 }
             }
         }
