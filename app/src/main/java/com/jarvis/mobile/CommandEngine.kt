@@ -16,9 +16,12 @@ class CommandEngine(private val context: Context) {
                 text.contains("open settings") ->
                     openSettings()
 
-                text.contains("open école directe") ||
-                text.contains("open ecole directe") ->
-                    openWebsite("https://www.ecoledirecte.com/")
+                text.contains("open calculator") ||
+                text.contains("open the calculator") ->
+                    openCalculator()
+
+                text.contains("open camera") ->
+                    openCamera()
 
                 text.contains("open youtube") ->
                     openAppOrWebsite(
@@ -32,17 +35,15 @@ class CommandEngine(private val context: Context) {
                         "https://www.google.com/"
                     )
 
+                text.contains("open école directe") ||
+                text.contains("open ecole directe") ->
+                    openWebsite("https://www.ecoledirecte.com/")
+
                 text.contains("open google") ->
                     openWebsite("https://www.google.com/")
 
                 text.contains("open gemini") ->
                     openWebsite("https://gemini.google.com/")
-
-                text.contains("open calculator") ->
-                    openApp("com.google.android.calculator")
-
-                text.contains("open camera") ->
-                    openCamera()
 
                 else ->
                     "I do not recognise that command yet, sir."
@@ -54,48 +55,58 @@ class CommandEngine(private val context: Context) {
 
     private fun openSettings(): String {
         val intent = Intent(Settings.ACTION_SETTINGS)
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
         return "Opening settings, sir."
     }
 
-    private fun openWebsite(url: String): String {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-        return "Opening your requested website, sir."
+    private fun openCalculator(): String {
+        val packages = listOf(
+            "com.miui.calculator",
+            "com.mi.android.calculator",
+            "com.google.android.calculator"
+        )
+
+        for (packageName in packages) {
+            val intent = context.packageManager
+                .getLaunchIntentForPackage(packageName)
+
+            if (intent != null) {
+                context.startActivity(intent)
+                return "Opening calculator, sir."
+            }
+        }
+
+        return "I could not find the calculator application, sir."
     }
 
-    private fun openAppOrWebsite(packageName: String, url: String): String {
-        val launchIntent = context.packageManager
+    private fun openCamera(): String {
+        val intent = Intent("android.media.action.IMAGE_CAPTURE")
+        context.startActivity(intent)
+        return "Opening the camera, sir."
+    }
+
+    private fun openAppOrWebsite(
+        packageName: String,
+        url: String
+    ): String {
+        val intent = context.packageManager
             .getLaunchIntentForPackage(packageName)
 
-        if (launchIntent != null) {
-            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(launchIntent)
+        if (intent != null) {
+            context.startActivity(intent)
             return "Opening the application, sir."
         }
 
         return openWebsite(url)
     }
 
-    private fun openApp(packageName: String): String {
-        val intent = context.packageManager
-            .getLaunchIntentForPackage(packageName)
+    private fun openWebsite(url: String): String {
+        val intent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse(url)
+        )
 
-        if (intent != null) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-            return "Opening the application, sir."
-        }
-
-        return "I could not find that application, sir."
-    }
-
-    private fun openCamera(): String {
-        val intent = Intent("android.media.action.IMAGE_CAPTURE")
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
-        return "Opening the camera, sir."
+        return "Opening your requested website, sir."
     }
 }
