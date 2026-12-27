@@ -17,12 +17,13 @@ class VoiceEngine(
 ) {
     private var recognizer: SpeechRecognizer? = null
     private var listening = false
+    private var destroyed = false
     private var retryCount = 0
 
     private val handler = Handler(Looper.getMainLooper())
 
     fun startListening() {
-        if (listening) return
+        if (listening || destroyed) return
 
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             onError("Speech recognition is unavailable.")
@@ -30,10 +31,13 @@ class VoiceEngine(
         }
 
         listening = true
+        retryCount = 0
         createRecognizer()
     }
 
     private fun createRecognizer() {
+        if (!listening || destroyed) return
+
         recognizer?.destroy()
         recognizer = SpeechRecognizer.createSpeechRecognizer(context)
 
@@ -50,13 +54,19 @@ class VoiceEngine(
             override fun onEndOfSpeech() {}
 
             override fun onError(error: Int) {
+                if (!listening || destroyed) return
+
                 if (error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED &&
                     retryCount < 1
                 ) {
                     retryCount++
+
                     handler.postDelayed({
-                        if (listening) createRecognizerAndListen()
-                    }, 700)
+                        if (listening && !destroyed) {
+                            createRecognizer()
+                        }
+                    }, 1000)
+
                     return
                 }
 
@@ -75,13 +85,16 @@ class VoiceEngine(
                     SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
                         "I did not hear anything, sir."
 
-                    else -> "Voice recognition error: $error"
+                    else ->
+                        "Voice recognition error: $error"
                 }
 
                 onError(message)
             }
 
             override fun onResults(results: Bundle?) {
+                if (!listening || destroyed) return
+
                 listening = false
                 retryCount = 0
 
@@ -104,19 +117,16 @@ class VoiceEngine(
         startRecognition()
     }
 
-    private fun createRecognizerAndListen() {
-        recognizer?.destroy()
-        createRecognizer()
-    }
-
     private fun startRecognition() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(
                 RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
             )
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-GB")
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE,
+                "en-GB")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,
+                false)
         }
 
         try {
@@ -127,15 +137,32 @@ class VoiceEngine(
         }
     }
 
+    fun listenAgain() {
+        if (destroyed || listening) return
+
+        handler.postDelayed({
+            if (!destroyed && !listening) {
+                startListening()
+            }
+        }, 700)
+    }
+
     fun stopListening() {
         listening = false
         handler.removeCallbacksAndMessages(null)
-        recognizer?.stopListening()
+
+        recognizer?.cancel()
+        recognizer?.destroy()
+        recognizer = null
     }
 
     fun destroy() {
         listening = false
+        destroyed = true
+
         handler.removeCallbacksAndMessages(null)
+
+        recognizer?.cancel()
         recognizer?.destroy()
         recognizer = null
     }
