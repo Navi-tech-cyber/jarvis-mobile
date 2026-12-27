@@ -11,6 +11,8 @@
     <package android:name="com.google.android.youtube" />
     <package android:name="com.android.chrome" />
     <package android:name="com.google.android.calculator" />
+    <package android:name="com.miui.calculator" />
+    <package android:name="com.mi.android.calculator" />
 </queries>
     <application
         android:allowBackup="false"
