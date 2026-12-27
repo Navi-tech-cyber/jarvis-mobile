@@ -183,20 +183,34 @@ class MainActivity : Activity() {
             )
         )
 
-        screen.addView(
-            input,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-
+        screen.addView(input)
         screen.addView(sendButton)
         screen.addView(voiceButton)
         screen.addView(backgroundButton)
         screen.addView(stopBackgroundButton)
 
         setContentView(screen)
+
+        handleIncomingCommand(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingCommand(intent)
+    }
+
+    private fun handleIncomingCommand(intent: Intent?) {
+        if (intent?.action == WakeService.ACTION_COMMAND) {
+
+            val command = intent.getStringExtra(
+                WakeService.EXTRA_COMMAND
+            )
+
+            if (!command.isNullOrBlank()) {
+                processMessage(command)
+            }
+        }
     }
 
     private fun hasMicrophonePermission(): Boolean {
@@ -230,6 +244,7 @@ class MainActivity : Activity() {
     }
 
     private fun startBackgroundService() {
+
         val serviceIntent = Intent(
             this,
             WakeService::class.java
