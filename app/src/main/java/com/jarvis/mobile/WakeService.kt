@@ -1,3 +1,4 @@
+
 package com.jarvis.mobile
 
 import android.app.Notification
@@ -25,6 +26,8 @@ class WakeService : Service() {
     override fun onCreate() {
         super.onCreate()
 
+        createNotificationChannel()
+
         speechEngine = SpeechEngine(this)
         commandEngine = CommandEngine(this)
 
@@ -32,7 +35,7 @@ class WakeService : Service() {
             this,
             { result ->
                 val response = commandEngine.execute(result)
-                updateNotification("Command received. JARVIS has responded.")
+                updateNotification("Command received.")
                 speechEngine.speak(response)
             },
             { error ->
@@ -40,8 +43,6 @@ class WakeService : Service() {
                 speechEngine.speak("I am sorry, sir. $error")
             }
         )
-
-        createNotificationChannel()
     }
 
     override fun onStartCommand(
@@ -59,9 +60,7 @@ class WakeService : Service() {
             }
 
             ACTION_STOP -> {
-                voiceEngine.stopListening()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
+                stopSession()
                 return START_NOT_STICKY
             }
 
@@ -91,9 +90,10 @@ class WakeService : Service() {
                 CHANNEL_ID,
                 "JARVIS Voice Assistant",
                 NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Visible status of JARVIS voice listening"
-            }
+            )
+
+            channel.description =
+                "Visible status of JARVIS voice listening"
 
             getSystemService(NotificationManager::class.java)
                 .createNotificationChannel(channel)
@@ -101,12 +101,13 @@ class WakeService : Service() {
     }
 
     private fun createNotification(): Notification {
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-        }
+        val builder =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Notification.Builder(this, CHANNEL_ID)
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(this)
+            }
 
         return builder
             .setContentTitle("J.A.R.V.I.S.")
@@ -117,24 +118,32 @@ class WakeService : Service() {
     }
 
     private fun updateNotification(message: String) {
-        val notification = createNotification().let { original ->
-            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val builder =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 Notification.Builder(this, CHANNEL_ID)
             } else {
                 @Suppress("DEPRECATION")
                 Notification.Builder(this)
             }
 
-            builder
-                .setContentTitle("J.A.R.V.I.S.")
-                .setContentText(message)
-                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setOngoing(true)
-                .build()
-        }
+        val notification = builder
+            .setContentTitle("J.A.R.V.I.S.")
+            .setContentText(message)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setOngoing(true)
+            .build()
 
         getSystemService(NotificationManager::class.java)
             .notify(NOTIFICATION_ID, notification)
+    }
+
+    private fun stopSession() {
+        if (::voiceEngine.isInitialized) {
+            voiceEngine.stopListening()
+        }
+
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     override fun onDestroy() {
