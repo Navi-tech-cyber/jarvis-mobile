@@ -1,4 +1,3 @@
-
 package com.jarvis.mobile
 
 import android.Manifest
@@ -21,16 +20,38 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var conversation: TextView
     private lateinit var input: EditText
+
+    private lateinit var voiceEngine: VoiceEngine
     private lateinit var speechEngine: SpeechEngine
     private lateinit var commandEngine: CommandEngine
 
     private val history = mutableListOf<String>()
+
+    companion object {
+        private const val MIC_PERMISSION_REQUEST = 100
+        private const val NOTIFICATION_PERMISSION_REQUEST = 101
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         speechEngine = SpeechEngine(this)
         commandEngine = CommandEngine(this)
+
+        voiceEngine = VoiceEngine(
+            this,
+            { result ->
+                runOnUiThread {
+                    processMessage(result)
+                }
+            },
+            { error ->
+                runOnUiThread {
+                    status.text = error
+                    speechEngine.speak("I am sorry, sir. $error")
+                }
+            }
+        )
 
         val screen = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -104,28 +125,47 @@ class MainActivity : Activity() {
             }
         }
 
-        val startButton = Button(this).apply {
+        val voiceButton = Button(this).apply {
             text = "ACTIVATE JARVIS"
             textSize = 16f
+            setPadding(12, 12, 12, 12)
 
             setOnClickListener {
-                requestPermissionsAndStart()
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                    != PackageManager.PERMISSION_GRANTED
+                ) {
+                    requestPermissions(
+                        arrayOf(Manifest.permission.RECORD_AUDIO),
+                        MIC_PERMISSION_REQUEST
+                    )
+                } else {
+                    status.text = "LISTENING..."
+                    voiceEngine.startListening()
+                }
             }
         }
 
-        val stopButton = Button(this).apply {
-            text = "STOP LISTENING"
+        val backgroundButton = Button(this).apply {
+            text = "START BACKGROUND LISTENING"
 
             setOnClickListener {
-                val intent = Intent(
+                prepareBackgroundListening()
+            }
+        }
+
+        val stopBackgroundButton = Button(this).apply {
+            text = "STOP BACKGROUND MODE"
+
+            setOnClickListener {
+                val serviceIntent = Intent(
                     this@MainActivity,
                     WakeService::class.java
                 ).apply {
                     action = WakeService.ACTION_STOP
                 }
 
-                startService(intent)
-                status.text = "JARVIS STOPPED"
+                startService(serviceIntent)
+                status.text = "BACKGROUND MODE STOPPED"
             }
         }
 
@@ -143,43 +183,50 @@ class MainActivity : Activity() {
             )
         )
 
-        screen.addView(input)
+        screen.addView(
+            input,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
         screen.addView(sendButton)
-        screen.addView(startButton)
-        screen.addView(stopButton)
+        screen.addView(voiceButton)
+        screen.addView(backgroundButton)
+        screen.addView(stopBackgroundButton)
 
         setContentView(screen)
     }
 
-    private fun requestPermissionsAndStart() {
+    private fun prepareBackgroundListening() {
 
-        val permissions = mutableListOf(
-            Manifest.permission.RECORD_AUDIO
-        )
-
-        if (Build.VERSION.SDK_INT >= 33) {
-            permissions.add(
-                Manifest.permission.POST_NOTIFICATIONS
-            )
-        }
-
-        val missing = permissions.filter {
-            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
-        }
-
-        if (missing.isNotEmpty()) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
             requestPermissions(
-                missing.toTypedArray(),
-                100
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                MIC_PERMISSION_REQUEST
             )
-        } else {
-            startJarvisService()
+            return
         }
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                NOTIFICATION_PERMISSION_REQUEST
+            )
+            return
+        }
+
+        startBackgroundService()
     }
 
-    private fun startJarvisService() {
-
-        val intent = Intent(
+    private fun startBackgroundService() {
+        val serviceIntent = Intent(
             this,
             WakeService::class.java
         ).apply {
@@ -187,12 +234,12 @@ class MainActivity : Activity() {
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent)
+            startForegroundService(serviceIntent)
         } else {
-            startService(intent)
+            startService(serviceIntent)
         }
 
-        status.text = "JARVIS ACTIVE"
+        status.text = "BACKGROUND LISTENING STARTED"
     }
 
     private fun processMessage(message: String) {
@@ -258,21 +305,31 @@ class MainActivity : Activity() {
             grantResults
         )
 
-        if (requestCode == 100) {
+        val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
 
-            val audioGranted =
-                checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-                    PackageManager.PERMISSION_GRANTED
+        when (requestCode) {
 
-            if (audioGranted) {
-                startJarvisService()
-            } else {
-                status.text = "MICROPHONE PERMISSION DENIED"
+            MIC_PERMISSION_REQUEST -> {
+                if (granted) {
+                    prepareBackgroundListening()
+                } else {
+                    status.text = "MICROPHONE PERMISSION DENIED"
+                }
+            }
+
+            NOTIFICATION_PERMISSION_REQUEST -> {
+                if (granted) {
+                    startBackgroundService()
+                } else {
+                    status.text = "NOTIFICATION PERMISSION REQUIRED"
+                }
             }
         }
     }
 
     override fun onDestroy() {
+        voiceEngine.destroy()
         speechEngine.destroy()
         super.onDestroy()
     }
