@@ -1,8 +1,11 @@
+
 package com.jarvis.mobile
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
@@ -18,8 +21,6 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var conversation: TextView
     private lateinit var input: EditText
-
-    private lateinit var voiceEngine: VoiceEngine
     private lateinit var speechEngine: SpeechEngine
     private lateinit var commandEngine: CommandEngine
 
@@ -30,21 +31,6 @@ class MainActivity : Activity() {
 
         speechEngine = SpeechEngine(this)
         commandEngine = CommandEngine(this)
-
-        voiceEngine = VoiceEngine(
-            this,
-            { result ->
-                runOnUiThread {
-                    processMessage(result)
-                }
-            },
-            { error ->
-                runOnUiThread {
-                    status.text = error
-                    speechEngine.speak("I am sorry, sir. $error")
-                }
-            }
-        )
 
         val screen = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -107,6 +93,7 @@ class MainActivity : Activity() {
 
         val sendButton = Button(this).apply {
             text = "SEND MESSAGE"
+
             setOnClickListener {
                 val message = input.text.toString().trim()
 
@@ -117,23 +104,28 @@ class MainActivity : Activity() {
             }
         }
 
-        val voiceButton = Button(this).apply {
+        val startButton = Button(this).apply {
             text = "ACTIVATE JARVIS"
             textSize = 16f
-            setPadding(12, 12, 12, 12)
 
             setOnClickListener {
-                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                    != PackageManager.PERMISSION_GRANTED
-                ) {
-                    requestPermissions(
-                        arrayOf(Manifest.permission.RECORD_AUDIO),
-                        100
-                    )
-                } else {
-                    status.text = "LISTENING..."
-                    voiceEngine.startListening()
+                requestPermissionsAndStart()
+            }
+        }
+
+        val stopButton = Button(this).apply {
+            text = "STOP LISTENING"
+
+            setOnClickListener {
+                val intent = Intent(
+                    this@MainActivity,
+                    WakeService::class.java
+                ).apply {
+                    action = WakeService.ACTION_STOP
                 }
+
+                startService(intent)
+                status.text = "JARVIS STOPPED"
             }
         }
 
@@ -151,18 +143,56 @@ class MainActivity : Activity() {
             )
         )
 
-        screen.addView(
-            input,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-
+        screen.addView(input)
         screen.addView(sendButton)
-        screen.addView(voiceButton)
+        screen.addView(startButton)
+        screen.addView(stopButton)
 
         setContentView(screen)
+    }
+
+    private fun requestPermissionsAndStart() {
+
+        val permissions = mutableListOf(
+            Manifest.permission.RECORD_AUDIO
+        )
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            permissions.add(
+                Manifest.permission.POST_NOTIFICATIONS
+            )
+        }
+
+        val missing = permissions.filter {
+            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
+
+        if (missing.isNotEmpty()) {
+            requestPermissions(
+                missing.toTypedArray(),
+                100
+            )
+        } else {
+            startJarvisService()
+        }
+    }
+
+    private fun startJarvisService() {
+
+        val intent = Intent(
+            this,
+            WakeService::class.java
+        ).apply {
+            action = WakeService.ACTION_START
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent)
+        } else {
+            startService(intent)
+        }
+
+        status.text = "JARVIS ACTIVE"
     }
 
     private fun processMessage(message: String) {
@@ -228,19 +258,21 @@ class MainActivity : Activity() {
             grantResults
         )
 
-        if (requestCode == 100 &&
-            grantResults.isNotEmpty() &&
-            grantResults[0] == PackageManager.PERMISSION_GRANTED
-        ) {
-            status.text = "LISTENING..."
-            voiceEngine.startListening()
-        } else if (requestCode == 100) {
-            status.text = "MICROPHONE PERMISSION DENIED"
+        if (requestCode == 100) {
+
+            val audioGranted =
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
+
+            if (audioGranted) {
+                startJarvisService()
+            } else {
+                status.text = "MICROPHONE PERMISSION DENIED"
+            }
         }
     }
 
     override fun onDestroy() {
-        voiceEngine.destroy()
         speechEngine.destroy()
         super.onDestroy()
     }
