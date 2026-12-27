@@ -85,7 +85,7 @@ class AIEngine(context: Context) {
                 val currentConversation = conversation
                     ?: return@withContext "AI model is not loaded, sir."
 
-                currentConversation.sendMessage(question)
+                currentConversation.sendMessage(question).toString()
 
             } catch (e: Exception) {
                 "I encountered an AI processing error, sir."
