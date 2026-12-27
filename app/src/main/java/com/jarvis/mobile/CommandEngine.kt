@@ -9,41 +9,55 @@ import android.provider.Settings
 class CommandEngine(private val context: Context) {
 
     fun execute(command: String): String {
-        val text = command.lowercase().trim()
+        val text = command
+            .lowercase()
+            .replace("é", "e")
+            .replace("è", "e")
+            .replace("ê", "e")
+            .trim()
 
         return try {
             when {
-                text.contains("open settings") ->
-                    openSettings()
-
-                text.contains("open calculator") ||
-                text.contains("open the calculator") ->
+                text.contains("calculator") ||
+                text.contains("calculater") ->
                     openCalculator()
 
-                text.contains("open camera") ->
+                text.contains("camera") ->
                     openCamera()
 
-                text.contains("open youtube") ->
+                text.contains("settings") ->
+                    openSettings()
+
+                text.contains("ecole directe") ||
+                text.contains("ecole direct") ->
+                    openWebsite(
+                        "https://www.ecoledirecte.com/",
+                        "Opening Ecole Directe, sir."
+                    )
+
+                text.contains("youtube") ->
                     openAppOrWebsite(
                         "com.google.android.youtube",
                         "https://www.youtube.com/"
                     )
 
-                text.contains("open chrome") ->
+                text.contains("chrome") ->
                     openAppOrWebsite(
                         "com.android.chrome",
                         "https://www.google.com/"
                     )
 
-                text.contains("open école directe") ||
-                text.contains("open ecole directe") ->
-                    openWebsite("https://www.ecoledirecte.com/")
+                text.contains("gemini") ->
+                    openWebsite(
+                        "https://gemini.google.com/",
+                        "Opening Gemini, sir."
+                    )
 
-                text.contains("open google") ->
-                    openWebsite("https://www.google.com/")
-
-                text.contains("open gemini") ->
-                    openWebsite("https://gemini.google.com/")
+                text.contains("google") ->
+                    openWebsite(
+                        "https://www.google.com/",
+                        "Opening Google, sir."
+                    )
 
                 else ->
                     "I do not recognise that command yet, sir."
@@ -53,36 +67,36 @@ class CommandEngine(private val context: Context) {
         }
     }
 
-    private fun openSettings(): String {
-        val intent = Intent(Settings.ACTION_SETTINGS)
-        context.startActivity(intent)
-        return "Opening settings, sir."
-    }
-
     private fun openCalculator(): String {
-        val packages = listOf(
-            "com.miui.calculator",
-            "com.mi.android.calculator",
-            "com.google.android.calculator"
-        )
-
-        for (packageName in packages) {
-            val intent = context.packageManager
-                .getLaunchIntentForPackage(packageName)
-
-            if (intent != null) {
-                context.startActivity(intent)
-                return "Opening calculator, sir."
-            }
+        val intent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_APP_CALCULATOR)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
-        return "I could not find the calculator application, sir."
+        return if (intent.resolveActivity(context.packageManager) != null) {
+            context.startActivity(intent)
+            "Opening calculator, sir."
+        } else {
+            "I could not find a calculator application, sir."
+        }
     }
 
     private fun openCamera(): String {
-        val intent = Intent("android.media.action.IMAGE_CAPTURE")
+        val intent = Intent("android.media.action.IMAGE_CAPTURE").apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
         context.startActivity(intent)
-        return "Opening the camera, sir."
+        return "Opening camera, sir."
+    }
+
+    private fun openSettings(): String {
+        val intent = Intent(Settings.ACTION_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+        context.startActivity(intent)
+        return "Opening settings, sir."
     }
 
     private fun openAppOrWebsite(
@@ -93,20 +107,23 @@ class CommandEngine(private val context: Context) {
             .getLaunchIntentForPackage(packageName)
 
         if (intent != null) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
-            return "Opening the application, sir."
+            return "Opening application, sir."
         }
 
-        return openWebsite(url)
+        return openWebsite(url, "Opening website, sir.")
     }
 
-    private fun openWebsite(url: String): String {
-        val intent = Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse(url)
-        )
+    private fun openWebsite(
+        url: String,
+        message: String
+    ): String {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
 
         context.startActivity(intent)
-        return "Opening your requested website, sir."
+        return message
     }
 }
