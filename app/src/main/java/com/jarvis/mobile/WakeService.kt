@@ -15,13 +15,19 @@ class WakeService : Service() {
     companion object {
         const val CHANNEL_ID = "jarvis_voice_channel"
         const val NOTIFICATION_ID = 101
+
         const val ACTION_START = "com.jarvis.mobile.START"
         const val ACTION_STOP = "com.jarvis.mobile.STOP"
+        const val ACTION_COMMAND = "com.jarvis.mobile.COMMAND"
+
+        const val EXTRA_COMMAND = "jarvis_command"
     }
 
     private lateinit var voiceEngine: VoiceEngine
     private lateinit var speechEngine: SpeechEngine
-    private lateinit var commandEngine: CommandEngine
+
+    @Volatile
+    private var active = false
 
     override fun onCreate() {
         super.onCreate()
@@ -29,18 +35,38 @@ class WakeService : Service() {
         createNotificationChannel()
 
         speechEngine = SpeechEngine(this)
-        commandEngine = CommandEngine(this)
 
         voiceEngine = VoiceEngine(
             this,
+
             { result ->
-                val response = commandEngine.execute(result)
-                updateNotification("Command received.")
-                speechEngine.speak(response)
+                if (active) {
+                    val commandIntent = Intent(
+                        this,
+                        MainActivity::class.java
+                    ).apply {
+                        action = ACTION_COMMAND
+                        putExtra(EXTRA_COMMAND, result)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    }
+
+                    startActivity(commandIntent)
+                }
             },
+
             { error ->
-                updateNotification(error)
-                speechEngine.speak("I am sorry, sir. $error")
+                if (active) {
+                    updateNotification(error)
+
+                    speechEngine.speak(
+                        "I am sorry, sir. $error"
+                    ) {
+                        if (active) {
+                            voiceEngine.listenAgain()
+                        }
+                    }
+                }
             }
         )
     }
@@ -54,9 +80,12 @@ class WakeService : Service() {
         when (intent?.action) {
 
             ACTION_START -> {
-                startForegroundSafely()
-                updateNotification("Listening for your command.")
-                voiceEngine.startListening()
+                if (!active) {
+                    active = true
+                    startForegroundSafely()
+                    updateNotification("Listening for your command.")
+                    voiceEngine.startListening()
+                }
             }
 
             ACTION_STOP -> {
@@ -86,14 +115,14 @@ class WakeService : Service() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "JARVIS Voice Assistant",
                 NotificationManager.IMPORTANCE_LOW
             )
 
-            channel.description =
-                "Visible status of JARVIS voice listening"
+            channel.description = "JARVIS listening status"
 
             getSystemService(NotificationManager::class.java)
                 .createNotificationChannel(channel)
@@ -101,6 +130,7 @@ class WakeService : Service() {
     }
 
     private fun createNotification(): Notification {
+
         val builder =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 Notification.Builder(this, CHANNEL_ID)
@@ -118,6 +148,7 @@ class WakeService : Service() {
     }
 
     private fun updateNotification(message: String) {
+
         val builder =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 Notification.Builder(this, CHANNEL_ID)
@@ -138,6 +169,8 @@ class WakeService : Service() {
     }
 
     private fun stopSession() {
+        active = false
+
         if (::voiceEngine.isInitialized) {
             voiceEngine.stopListening()
         }
@@ -147,6 +180,8 @@ class WakeService : Service() {
     }
 
     override fun onDestroy() {
+        active = false
+
         if (::voiceEngine.isInitialized) {
             voiceEngine.destroy()
         }
@@ -162,3 +197,4 @@ class WakeService : Service() {
         return null
     }
 }
+
