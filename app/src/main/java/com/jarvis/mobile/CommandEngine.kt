@@ -9,18 +9,20 @@ import android.provider.Settings
 class CommandEngine(private val context: Context) {
 
     fun execute(command: String): String {
+
         val text = command
             .lowercase()
             .replace("é", "e")
             .replace("è", "e")
             .replace("ê", "e")
-            .replace("ë", "e")
             .replace("'", " ")
             .replace("-", " ")
             .trim()
 
         return try {
+
             when {
+
                 text.contains("calculator") ||
                 text.contains("calculater") ->
                     openCalculator()
@@ -30,18 +32,6 @@ class CommandEngine(private val context: Context) {
 
                 text.contains("settings") ->
                     openSettings()
-
-                text.contains("ecole directe") ||
-                text.contains("ecole direct") ||
-                text.contains("a call direct") ||
-                text.contains("a call directe") ||
-                text.contains("school direct") ||
-                text.contains("school directe") ||
-                text.contains("direct school") ->
-                    openWebsite(
-                        "https://www.ecoledirecte.com/",
-                        "Opening Ecole Directe, sir."
-                    )
 
                 text.contains("youtube") ->
                     openAppOrWebsite(
@@ -53,6 +43,14 @@ class CommandEngine(private val context: Context) {
                     openAppOrWebsite(
                         "com.android.chrome",
                         "https://www.google.com/"
+                    )
+
+                text.contains("ecole directe") ||
+                text.contains("ecole direct") ||
+                text.contains("school direct") ->
+                    openWebsite(
+                        "https://www.ecoledirecte.com/",
+                        "Opening Ecole Directe, sir."
                     )
 
                 text.contains("gemini") ->
@@ -70,12 +68,14 @@ class CommandEngine(private val context: Context) {
                 else ->
                     "I do not recognise that command yet, sir."
             }
+
         } catch (e: Exception) {
-            "I could not complete that command, sir."
+            "I could not open that application, sir."
         }
     }
 
     private fun openCalculator(): String {
+
         val packages = listOf(
             "com.miui.calculator",
             "com.mi.android.calculator",
@@ -83,6 +83,7 @@ class CommandEngine(private val context: Context) {
         )
 
         for (packageName in packages) {
+
             val intent = context.packageManager
                 .getLaunchIntentForPackage(packageName)
 
@@ -97,6 +98,7 @@ class CommandEngine(private val context: Context) {
     }
 
     private fun openCamera(): String {
+
         val intent = Intent(
             "android.media.action.IMAGE_CAPTURE"
         ).apply {
@@ -104,15 +106,20 @@ class CommandEngine(private val context: Context) {
         }
 
         context.startActivity(intent)
+
         return "Opening camera, sir."
     }
 
     private fun openSettings(): String {
-        val intent = Intent(Settings.ACTION_SETTINGS).apply {
+
+        val intent = Intent(
+            Settings.ACTION_SETTINGS
+        ).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
         context.startActivity(intent)
+
         return "Opening settings, sir."
     }
 
@@ -120,6 +127,7 @@ class CommandEngine(private val context: Context) {
         packageName: String,
         url: String
     ): String {
+
         val intent = context.packageManager
             .getLaunchIntentForPackage(packageName)
 
@@ -136,6 +144,7 @@ class CommandEngine(private val context: Context) {
         url: String,
         message: String
     ): String {
+
         val intent = Intent(
             Intent.ACTION_VIEW,
             Uri.parse(url)
@@ -144,6 +153,7 @@ class CommandEngine(private val context: Context) {
         }
 
         context.startActivity(intent)
+
         return message
     }
 }
