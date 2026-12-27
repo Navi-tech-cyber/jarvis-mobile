@@ -8,7 +8,9 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 
 class WakeService : Service() {
 
@@ -26,6 +28,8 @@ class WakeService : Service() {
     private lateinit var voiceEngine: VoiceEngine
     private lateinit var speechEngine: SpeechEngine
 
+    private val handler = Handler(Looper.getMainLooper())
+
     @Volatile
     private var active = false
 
@@ -41,6 +45,8 @@ class WakeService : Service() {
 
             { result ->
                 if (active) {
+                    updateNotification("Command received: $result")
+
                     val commandIntent = Intent(
                         this,
                         MainActivity::class.java
@@ -61,11 +67,9 @@ class WakeService : Service() {
 
                     speechEngine.speak(
                         "I am sorry, sir. $error"
-                    ) {
-                        if (active) {
-                            voiceEngine.listenAgain()
-                        }
-                    }
+                    )
+
+                    listenAgainAfterDelay()
                 }
             }
         )
@@ -99,6 +103,15 @@ class WakeService : Service() {
         return START_NOT_STICKY
     }
 
+    private fun listenAgainAfterDelay() {
+        handler.postDelayed({
+            if (active) {
+                voiceEngine.listenAgain()
+                updateNotification("Listening for your command.")
+            }
+        }, 3000)
+    }
+
     private fun startForegroundSafely() {
         val notification = createNotification()
 
@@ -109,7 +122,10 @@ class WakeService : Service() {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
             )
         } else {
-            startForeground(NOTIFICATION_ID, notification)
+            startForeground(
+                NOTIFICATION_ID,
+                notification
+            )
         }
     }
 
@@ -171,6 +187,8 @@ class WakeService : Service() {
     private fun stopSession() {
         active = false
 
+        handler.removeCallbacksAndMessages(null)
+
         if (::voiceEngine.isInitialized) {
             voiceEngine.stopListening()
         }
@@ -181,6 +199,8 @@ class WakeService : Service() {
 
     override fun onDestroy() {
         active = false
+
+        handler.removeCallbacksAndMessages(null)
 
         if (::voiceEngine.isInitialized) {
             voiceEngine.destroy()
