@@ -15,17 +15,32 @@ class MainActivity : Activity() {
 
     private lateinit var status: TextView
     private lateinit var voiceEngine: VoiceEngine
+    private lateinit var speechEngine: SpeechEngine
+    private lateinit var commandEngine: CommandEngine
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        speechEngine = SpeechEngine(this)
+        commandEngine = CommandEngine(this)
+
         voiceEngine = VoiceEngine(
             this,
             { result ->
-                status.text = "YOU SAID:\n$result"
+                runOnUiThread {
+                    status.text = "YOU SAID:\n$result"
+
+                    val response = commandEngine.execute(result)
+
+                    status.text = "YOU SAID:\n$result\n\n$response"
+                    speechEngine.speak(response)
+                }
             },
             { error ->
-                status.text = error
+                runOnUiThread {
+                    status.text = error
+                    speechEngine.speak("I am sorry, sir. $error")
+                }
             }
         )
 
@@ -59,6 +74,7 @@ class MainActivity : Activity() {
 
         val button = Button(this).apply {
             text = "ACTIVATE JARVIS"
+
             setOnClickListener {
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                     != PackageManager.PERMISSION_GRANTED
@@ -104,7 +120,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         voiceEngine.destroy()
+        speechEngine.destroy()
         super.onDestroy()
     }
 }
-
