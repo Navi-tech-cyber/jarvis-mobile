@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.animation.Animation
 import android.view.animation.RotateAnimation
 import android.view.animation.ScaleAnimation
+import android.view.animation.LinearInterpolator
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -21,7 +22,6 @@ class MainActivity : Activity() {
 
     private lateinit var status: TextView
     private lateinit var conversation: TextView
-    private lateinit var reactor: TextView
     private lateinit var voiceEngine: VoiceEngine
     private lateinit var speechEngine: SpeechEngine
     private lateinit var commandEngine: CommandEngine
@@ -29,7 +29,7 @@ class MainActivity : Activity() {
     private val history = mutableListOf<String>()
 
     private val cyan = Color.rgb(0, 220, 255)
-    private val background = Color.rgb(2, 8, 20)
+    private val screenBackground = Color.rgb(2, 8, 20)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,7 +40,9 @@ class MainActivity : Activity() {
         voiceEngine = VoiceEngine(
             this,
             { result ->
-                runOnUiThread { processMessage(result) }
+                runOnUiThread {
+                    processMessage(result)
+                }
             },
             { error ->
                 runOnUiThread {
@@ -58,7 +60,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 22, 18, 16)
-            setBackgroundColor(background)
+            setBackgroundColor(screenBackground)
         }
 
         val header = TextView(this).apply {
@@ -74,7 +76,10 @@ class MainActivity : Activity() {
             textSize = 34f
             gravity = Gravity.CENTER
             setTextColor(cyan)
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            typeface = Typeface.create(
+                "sans-serif-light",
+                Typeface.NORMAL
+            )
             setPadding(0, 12, 0, 0)
         }
 
@@ -85,37 +90,24 @@ class MainActivity : Activity() {
             setTextColor(Color.LTGRAY)
         }
 
-        reactor = TextView(this).apply {
+        val reactor = TextView(this).apply {
             text = "◎"
             textSize = 115f
             gravity = Gravity.CENTER
             setTextColor(cyan)
         }
 
-        val reactorAnimation = RotateAnimation(
+        val rotation = RotateAnimation(
             0f, 360f,
             Animation.RELATIVE_TO_SELF, 0.5f,
             Animation.RELATIVE_TO_SELF, 0.5f
         ).apply {
             duration = 12000
             repeatCount = Animation.INFINITE
-            interpolator = android.view.animation.LinearInterpolator()
+            interpolator = LinearInterpolator()
         }
 
-        reactor.startAnimation(reactorAnimation)
-
-        val pulse = ScaleAnimation(
-            0.94f, 1.06f,
-            0.94f, 1.06f,
-            Animation.RELATIVE_TO_SELF, 0.5f,
-            Animation.RELATIVE_TO_SELF, 0.5f
-        ).apply {
-            duration = 1400
-            repeatMode = Animation.REVERSE
-            repeatCount = Animation.INFINITE
-        }
-
-        reactor.startAnimation(pulse)
+        reactor.startAnimation(rotation)
 
         val systemPanel = TextView(this).apply {
             text = """
@@ -174,8 +166,10 @@ class MainActivity : Activity() {
 
         val send = Button(this).apply {
             text = "TRANSMIT"
+
             setOnClickListener {
                 val message = input.text.toString().trim()
+
                 if (message.isNotEmpty()) {
                     input.text.clear()
                     processMessage(message)
@@ -188,6 +182,7 @@ class MainActivity : Activity() {
             textSize = 16f
             setTextColor(Color.BLACK)
             setBackgroundColor(cyan)
+
             setOnClickListener {
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                     != PackageManager.PERMISSION_GRANTED
@@ -221,13 +216,28 @@ class MainActivity : Activity() {
         )
 
         root.addView(input)
-        root.addView(send)
-        root.addView(activate)
+
+        root.addView(
+            send,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        root.addView(
+            activate,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
 
         setContentView(root)
     }
 
     private fun processMessage(message: String) {
+
         history.add("YOU: $message")
 
         val text = message.lowercase().trim()
@@ -251,7 +261,8 @@ class MainActivity : Activity() {
             text.contains("what can you do") ->
                 "I can open applications, access websites and execute supported commands, sir."
 
-            else -> commandEngine.execute(message)
+            else ->
+                commandEngine.execute(message)
         }
 
         history.add("JARVIS: $response")
@@ -269,7 +280,9 @@ class MainActivity : Activity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(
-            requestCode, permissions, grantResults
+            requestCode,
+            permissions,
+            grantResults
         )
 
         if (requestCode == 100 &&
@@ -278,6 +291,7 @@ class MainActivity : Activity() {
         ) {
             status.text = "● AUDIO SYSTEM // LISTENING"
             voiceEngine.startListening()
+
         } else if (requestCode == 100) {
             status.text = "MICROPHONE PERMISSION DENIED"
         }
