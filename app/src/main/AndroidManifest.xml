@@ -7,6 +7,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
+<queries>
+    <package android:name="com.google.android.youtube" />
+    <package android:name="com.android.chrome" />
+    <package android:name="com.google.android.calculator" />
+</queries>
     <application
         android:allowBackup="false"
         android:label="JARVIS"
