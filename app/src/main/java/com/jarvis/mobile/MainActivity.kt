@@ -7,16 +7,24 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
 
     private lateinit var status: TextView
+    private lateinit var conversation: TextView
+    private lateinit var input: EditText
+
     private lateinit var voiceEngine: VoiceEngine
     private lateinit var speechEngine: SpeechEngine
     private lateinit var commandEngine: CommandEngine
+
+    private val history = mutableListOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,12 +36,7 @@ class MainActivity : Activity() {
             this,
             { result ->
                 runOnUiThread {
-                    status.text = "YOU SAID:\n$result"
-
-                    val response = commandEngine.execute(result)
-
-                    status.text = "YOU SAID:\n$result\n\n$response"
-                    speechEngine.speak(response)
+                    processMessage(result)
                 }
             },
             { error ->
@@ -46,35 +49,76 @@ class MainActivity : Activity() {
 
         val screen = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(24, 24, 24, 24)
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(22, 30, 22, 20)
             setBackgroundColor(Color.rgb(3, 10, 22))
         }
 
         val title = TextView(this).apply {
             text = "J.A.R.V.I.S."
-            textSize = 34f
+            textSize = 32f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(0, 220, 255))
         }
 
+        val subtitle = TextView(this).apply {
+            text = "PERSONAL AI ASSISTANT"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+        }
+
         val reactor = TextView(this).apply {
-            text = "\n\n◉\n\n"
-            textSize = 85f
+            text = "\n◉\n"
+            textSize = 75f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(0, 220, 255))
         }
 
         status = TextView(this).apply {
-            text = "SYSTEM ONLINE\n\nAWAITING COMMAND"
-            textSize = 16f
+            text = "SYSTEM ONLINE"
+            textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(0, 220, 255))
         }
 
-        val button = Button(this).apply {
-            text = "ACTIVATE JARVIS"
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(8, 20, 35))
+            isFillViewport = true
+        }
 
+        conversation = TextView(this).apply {
+            text = "JARVIS: Good day, sir. How may I assist you?"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            setPadding(16, 16, 16, 16)
+        }
+
+        scroll.addView(conversation)
+
+        input = EditText(this).apply {
+            hint = "Enter a command or message..."
+            setHintTextColor(Color.GRAY)
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            setSingleLine(true)
+            setPadding(14, 12, 14, 12)
+        }
+
+        val sendButton = Button(this).apply {
+            text = "SEND"
+            setOnClickListener {
+                val message = input.text.toString().trim()
+
+                if (message.isNotEmpty()) {
+                    input.text.clear()
+                    processMessage(message)
+                }
+            }
+        }
+
+        val voiceButton = Button(this).apply {
+            text = "ACTIVATE JARVIS"
             setOnClickListener {
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                     != PackageManager.PERMISSION_GRANTED
@@ -91,11 +135,74 @@ class MainActivity : Activity() {
         }
 
         screen.addView(title)
+        screen.addView(subtitle)
         screen.addView(reactor)
         screen.addView(status)
-        screen.addView(button)
+
+        screen.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        screen.addView(
+            input,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        screen.addView(sendButton)
+        screen.addView(voiceButton)
 
         setContentView(screen)
+    }
+
+    private fun processMessage(message: String) {
+        history.add("YOU: $message")
+
+        val response = generateResponse(message)
+
+        history.add("JARVIS: $response")
+
+        conversation.text = history.takeLast(30).joinToString("\n\n")
+
+        status.text = "SYSTEM ONLINE"
+
+        speechEngine.speak(response)
+    }
+
+    private fun generateResponse(message: String): String {
+        val text = message.lowercase().trim()
+
+        return when {
+            text == "hello" ||
+            text == "hi" ||
+            text == "hello jarvis" ->
+                "Good day, sir. How may I assist you?"
+
+            text.contains("how are you") ->
+                "All systems are operational, sir."
+
+            text.contains("your name") ->
+                "I am JARVIS, your personal assistant."
+
+            text.contains("thank you") ->
+                "You are most welcome, sir."
+
+            text.contains("who created you") ->
+                "I was created as your personal assistant project, sir."
+
+            text.contains("what can you do") ->
+                "I can open applications, access websites and respond to basic conversational commands, sir."
+
+            else ->
+                commandEngine.execute(message)
+        }
     }
 
     override fun onRequestPermissionsResult(
