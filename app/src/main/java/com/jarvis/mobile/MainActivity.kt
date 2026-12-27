@@ -49,7 +49,7 @@ class MainActivity : Activity() {
         val screen = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(22, 24, 22, 90)
+            setPadding(22, 24, 22, 115)
             setBackgroundColor(Color.rgb(3, 10, 22))
         }
 
